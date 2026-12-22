@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>db-memcached — Slab Allocator, LRU &amp; CAS Playground | @jmjlabs</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <div class="eyebrow">@jmjlabs // Category 4 — Storage &amp; Infrastructure (Java 25 + TeaVM)</div>
+      <h1>db-memcached</h1>
+      <p class="subtitle">Memcached ASCII wire server (<code>set</code>, <code>add</code>, <code>replace</code>, <code>append</code>, <code>gets</code>, <code>cas</code>, <code>incr</code>/<code>decr</code>, <code>touch</code>, <code>stats slabs</code>) with power-of-1.25 slab classes and byte-bounded LRU eviction in TeaVM Java.</p>
+    </div>
+    <div id="wasmStatus" class="runtime-badge">Booting TeaVM Java Runtime...</div>
+  </header>
+
+  <main class="grid-layout">
+    <section class="panel">
+      <div class="panel-title">
+        <span>ASCII Wire Commands &amp; Slab Budget</span>
+        <span>TCP Port 11211</span>
+      </div>
+
+      <div class="preset-bar">
+        <button type="button" data-preset="cas">CAS Optimistic Conflict</button>
+        <button type="button" data-preset="evict">Trigger LRU Slab Eviction</button>
+        <button type="button" data-preset="counters">incr / decr &amp; append</button>
+        <button type="button" data-preset="stats">stats &amp; stats slabs</button>
+      </div>
+
+      <div class="inline-fields">
+        <div class="field-group">
+          <label for="maxBytes">Cache Slab Memory Budget (Bytes)</label>
+          <select id="maxBytes">
+            <option value="256">256 Bytes (4x 64B Chunks — Watch Evictions)</option>
+            <option value="512" selected>512 Bytes (8x 64B Chunks)</option>
+            <option value="4096">4096 Bytes</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="advSec">Advance Virtual Clock (Seconds)</label>
+          <select id="advSec">
+            <option value="0" selected>+0s (Keep Current Time)</option>
+            <option value="60">+60s (Expire Short-TTL Items)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="wireInput">Memcached ASCII Wire Script (CRLF Normalized Automatically)</label>
+        <textarea id="wireInput" style="min-height: 165px;">set profile:jinto 0 45 9
+architect
+gets profile:jinto
+cas profile:jinto 0 45 6 1
+senior
+cas profile:jinto 0 45 5 1
+stale</textarea>
+      </div>
+
+      <div class="preset-bar">
+        <button id="sendBtn" type="button" class="btn-primary">Execute Wire Batch</button>
+        <button id="resetBtn" type="button">Flush &amp; Reset Cache</button>
+      </div>
+
+      <table class="status-table">
+        <thead>
+          <tr>
+            <th>LRU -&gt; MRU Key</th>
+            <th>Slab (Chunk)</th>
+            <th>CAS</th>
+            <th>TTL</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody id="lruBody"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <span>Memcached Wire Response</span>
+        <span id="memBadge">0 / 512 B</span>
+      </div>
+
+      <div id="terminalOut" class="terminal-box">Waiting for TeaVM AOT Java runtime...</div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Live Items</div>
+          <div id="mItems" class="metric-val">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Slab Bytes Used</div>
+          <div id="mUsed" class="metric-val">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">LRU Evictions</div>
+          <div id="mEvict" class="metric-val">0</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Jinto Josan — Independent Solution Architect &amp; Systems Engineer</span>
+    <span><a href="https://github.com/jmjlabs/db-memcached">github.com/jmjlabs/db-memcached</a> &middot; <a href="https://jinto-josan.github.io">jinto-josan.github.io</a></span>
+  </footer>
+
+  <script src="./teavm.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
