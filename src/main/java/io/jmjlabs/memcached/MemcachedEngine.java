@@ -199,11 +199,11 @@ public final class MemcachedEngine {
         int byteLen;
         long expectedCas = 0L;
         try {
-            flags = Long.parseUnsignedLong(parts[2]);
+            flags = parseUnsignedLong(parts[2]);
             exptime = Long.parseLong(parts[3]);
             byteLen = Integer.parseInt(parts[4]);
             if (isCas) {
-                expectedCas = Long.parseUnsignedLong(parts[5]);
+                expectedCas = parseUnsignedLong(parts[5]);
             }
         } catch (NumberFormatException ex) {
             writeAscii(out, "CLIENT_ERROR bad numeric header field\r\n");
@@ -348,7 +348,7 @@ public final class MemcachedEngine {
         boolean noreply = parts.length == 4 && "noreply".equalsIgnoreCase(parts[3]);
         long delta;
         try {
-            delta = Long.parseUnsignedLong(parts[2]);
+            delta = parseUnsignedLong(parts[2]);
         } catch (NumberFormatException ex) {
             writeAscii(out, "CLIENT_ERROR invalid numeric delta argument\r\n");
             return;
@@ -362,7 +362,7 @@ public final class MemcachedEngine {
 
         long current;
         try {
-            current = Long.parseUnsignedLong(new String(e.data, StandardCharsets.US_ASCII).trim());
+            current = parseUnsignedLong(new String(e.data, StandardCharsets.US_ASCII).trim());
         } catch (NumberFormatException ex) {
             writeAscii(out, "CLIENT_ERROR cannot increment or decrement non-numeric value\r\n");
             return;
@@ -373,10 +373,10 @@ public final class MemcachedEngine {
             updated = current + delta; // unsigned 64-bit wrap per Memcached spec
         } else {
             // Memcached decr clamps at 0 on underflow!
-            updated = Long.compareUnsigned(delta, current) >= 0 ? 0L : (current - delta);
+            updated = compareUnsigned(delta, current) >= 0 ? 0L : (current - delta);
         }
 
-        String updatedStr = Long.toUnsignedString(updated);
+        String updatedStr = toUnsignedString(updated);
         storeValue(e.key, e.flags, e.expireAtSec, updatedStr.getBytes(StandardCharsets.US_ASCII));
         replyIfNeeded(out, noreply, updatedStr + "\r\n");
     }
@@ -581,5 +581,45 @@ public final class MemcachedEngine {
             }
             bos.write(b);
         }
+    }
+
+    private static int compareUnsigned(long x, long y) {
+        return Long.compare(x ^ Long.MIN_VALUE, y ^ Long.MIN_VALUE);
+    }
+
+    private static long parseUnsignedLong(String s) {
+        if (s == null || s.isEmpty()) {
+            throw new NumberFormatException("empty string");
+        }
+        int start = 0;
+        if (s.charAt(0) == '+') {
+            start = 1;
+            if (start == s.length()) {
+                throw new NumberFormatException(s);
+            }
+        }
+        long val = 0L;
+        for (int i = start; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') {
+                throw new NumberFormatException(s);
+            }
+            int digit = c - '0';
+            if (compareUnsigned(val, 1844674407370955161L) > 0
+                    || (val == 1844674407370955161L && digit > 5)) {
+                throw new NumberFormatException("overflow: " + s);
+            }
+            val = val * 10L + digit;
+        }
+        return val;
+    }
+
+    private static String toUnsignedString(long x) {
+        if (x >= 0L) {
+            return Long.toString(x);
+        }
+        long quotient = (x >>> 1) / 5L;
+        long rem = x - quotient * 10L;
+        return Long.toString(quotient) + Long.toString(rem);
     }
 }
